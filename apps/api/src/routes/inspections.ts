@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from "uuid";
 import pool from "../db/pool";
 import { requireAuth, AuthRequest } from "../middleware/auth";
 import { runPipeline } from "../services/pipeline";
+import { logAudit } from "../services/auditLog";
 import type {
   CreateInspectionResponse,
   CreateReviewRequest,
@@ -25,7 +26,7 @@ const upload = multer({
       cb(null, `${uuidv4()}${path.extname(file.originalname)}`);
     },
   }),
-  limits: { fileSize: 20 * 1024 * 1024 }, // 20 MB
+  limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (!file.mimetype.startsWith("image/")) {
       cb(new Error("Only image files are accepted"));
@@ -35,7 +36,6 @@ const upload = multer({
   },
 });
 
-// POST /api/inspections — upload image, kick off processing pipeline
 router.post(
   "/",
   requireAuth,
@@ -46,39 +46,78 @@ router.post(
       return;
     }
 
+    const { product_name, product_category, barcode, notes } = req.body;
+
     const result = await pool.query(
-      `INSERT INTO inspections (image_path, created_by)
-       VALUES ($1, $2)
+      `INSERT INTO inspections (image_path, created_by, product_name, product_category, barcode, notes)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id, status`,
-      [req.file.path, req.officerId]
+      [
+        req.file.path,
+        req.officerId,
+        product_name || null,
+        product_category || null,
+        barcode || null,
+        notes || null,
+      ]
     );
 
     const { id, status } = result.rows[0];
     const response: CreateInspectionResponse = { inspectionId: id, status };
     res.status(201).json(response);
 
-    // Run the full OCR → LLM → rule engine pipeline asynchronously
+    await logAudit(req.officerId!, "UPLOAD", `inspection:${id}`, {
+      product_name, product_category,
+    }, req.socket.remoteAddress);
+
     runPipeline(id, req.file.path).catch((err) =>
       console.error("[pipeline] error for inspection %s:", id, err)
     );
   }
 );
 
-// GET /api/inspections — paginated queue
 router.get("/", requireAuth, async (req: AuthRequest, res: Response) => {
   const page = Math.max(1, parseInt(String(req.query.page || "1")));
   const pageSize = Math.min(50, parseInt(String(req.query.pageSize || "20")));
   const offset = (page - 1) * pageSize;
+  const { status, search, from, to } = req.query;
+
+  const conditions: string[] = [];
+  const values: unknown[] = [];
+  let idx = 1;
+
+  if (status && status !== "all") {
+    conditions.push(`i.status = $${idx++}`);
+    values.push(status);
+  }
+  if (search) {
+    conditions.push(`i.product_name ILIKE $${idx++}`);
+    values.push(`%${search}%`);
+  }
+  if (from) {
+    conditions.push(`i.created_at >= $${idx++}`);
+    values.push(from);
+  }
+  if (to) {
+    conditions.push(`i.created_at <= $${idx++}`);
+    values.push(to);
+  }
+
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
 
   const [rows, countRow] = await Promise.all([
     pool.query(
-      `SELECT id, status, image_path, created_by, created_at, updated_at
-       FROM inspections
-       ORDER BY created_at DESC
-       LIMIT $1 OFFSET $2`,
-      [pageSize, offset]
+      `SELECT i.id, i.status, i.product_name, i.product_category, i.created_by,
+              i.created_at, i.updated_at, i.processing_time_ms,
+              o.name as officer_name
+       FROM inspections i
+       LEFT JOIN officers o ON o.id = i.created_by
+       ${where}
+       ORDER BY i.created_at DESC
+       LIMIT $${idx} OFFSET $${idx + 1}`,
+      [...values, pageSize, offset]
     ),
-    pool.query("SELECT COUNT(*) FROM inspections"),
+    pool.query(`SELECT COUNT(*) FROM inspections i ${where}`, values),
   ]);
 
   const response: PaginatedResponse<Partial<Inspection>> = {
@@ -90,7 +129,6 @@ router.get("/", requireAuth, async (req: AuthRequest, res: Response) => {
   res.json(response);
 });
 
-// GET /api/inspections/:id — full inspection with declarations and rule results
 router.get("/:id", requireAuth, async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
 
@@ -118,7 +156,23 @@ router.get("/:id", requireAuth, async (req: AuthRequest, res: Response) => {
   });
 });
 
-// POST /api/inspections/:id/review — officer override
+router.get("/:id/image", requireAuth, async (req: AuthRequest, res: Response) => {
+  const result = await pool.query(
+    "SELECT image_path FROM inspections WHERE id = $1",
+    [String(req.params.id)]
+  );
+  if (!result.rows[0]) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const { image_path } = result.rows[0];
+  if (!fs.existsSync(image_path)) {
+    res.status(404).json({ error: "Image file not found" });
+    return;
+  }
+  res.sendFile(image_path);
+});
+
 router.post("/:id/review", requireAuth, async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
   const { decision, note }: CreateReviewRequest = req.body;
@@ -135,20 +189,24 @@ router.post("/:id/review", requireAuth, async (req: AuthRequest, res: Response) 
     [id, req.officerId, decision, note || null]
   );
 
-  // Update inspection status based on review decision
   const newStatus = decision === "accepted" ? "compliant" : "needs_review";
   await pool.query(
     "UPDATE inspections SET status = $1, updated_at = now() WHERE id = $2",
     [newStatus, id]
   );
 
+  const action = decision === "overridden" ? "OVERRIDE" : "REVIEW";
+  await logAudit(req.officerId!, action, `inspection:${id}`, { decision, note }, req.socket.remoteAddress);
+
   res.status(201).json(result.rows[0]);
 });
 
-// GET /api/inspections/:id/report — download PDF report
 router.get("/:id/report", requireAuth, async (req: AuthRequest, res: Response) => {
   const { generateReport } = await import("../services/reportGenerator");
   const pdf = await generateReport(String(req.params.id));
+
+  await logAudit(req.officerId!, "EXPORT", `inspection:${req.params.id}`, {}, req.socket.remoteAddress);
+
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader(
     "Content-Disposition",
