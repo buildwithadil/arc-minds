@@ -1,23 +1,53 @@
 import { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
+import { validateSession } from "../services/session";
+
+export interface OfficerPayload {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  departmentId: string | null;
+}
 
 export interface AuthRequest extends Request {
+  officer?: OfficerPayload;
   officerId?: string;
 }
 
-export function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
-  const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Missing or invalid authorization header" });
+export async function requireAuth(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  const token = req.cookies?.arc_session;
+
+  if (!token) {
+    res.status(401).json({ error: "Authentication required" });
     return;
   }
 
-  const token = header.slice(7);
-  try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET!) as { sub: string };
-    req.officerId = payload.sub;
-    next();
-  } catch {
-    res.status(401).json({ error: "Invalid or expired token" });
+  const session = await validateSession(token);
+  if (!session) {
+    res.clearCookie("arc_session");
+    res.status(401).json({ error: "Session expired or invalid" });
+    return;
   }
+
+  req.officer = session.officer;
+  req.officerId = session.officerId;
+  next();
+}
+
+export function requireRole(...roles: string[]) {
+  return (req: AuthRequest, res: Response, next: NextFunction): void => {
+    if (!req.officer) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+    if (!roles.includes(req.officer.role)) {
+      res.status(403).json({ error: "Insufficient permissions" });
+      return;
+    }
+    next();
+  };
 }
