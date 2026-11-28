@@ -1,33 +1,24 @@
-import type {
-  LoginRequest,
-  LoginResponse,
-  CreateInspectionResponse,
-  Inspection,
-  CreateReviewRequest,
-  OfficerReview,
-  PaginatedResponse,
-} from "@arc-minds/shared-types";
-
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
-function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("arc_token");
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getToken();
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
-    ...init,
+    ...options,
+    credentials: "include",
     headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init.headers || {}),
+      "Content-Type": "application/json",
+      ...options?.headers,
     },
   });
 
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error((body as any).error || `HTTP ${res.status}`);
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new ApiError(res.status, body.error || res.statusText);
   }
 
   return res.json() as Promise<T>;
@@ -35,38 +26,87 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   auth: {
-    login: (data: LoginRequest) =>
-      request<LoginResponse>("/api/auth/login", {
+    login: (email: string, password: string) =>
+      request<{ officer: Officer }>("/api/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ email, password }),
       }),
+    me: () => request<{ officer: Officer }>("/api/auth/me"),
+    logout: () => request<{ success: boolean }>("/api/auth/logout", { method: "POST" }),
   },
-
   inspections: {
-    list: (page = 1, pageSize = 20) =>
-      request<PaginatedResponse<Partial<Inspection>>>(
-        `/api/inspections?page=${page}&pageSize=${pageSize}`
-      ),
-
-    get: (id: string) => request<Inspection>(`/api/inspections/${id}`),
-
-    upload: (file: File) => {
-      const form = new FormData();
-      form.append("image", file);
-      return request<CreateInspectionResponse>("/api/inspections", {
-        method: "POST",
-        body: form,
-      });
+    list: (params?: Record<string, string>) => {
+      const qs = params ? "?" + new URLSearchParams(params).toString() : "";
+      return request<{ data: Inspection[]; total: number; page: number; pageSize: number }>(
+        `/api/inspections${qs}`
+      );
     },
-
-    review: (id: string, data: CreateReviewRequest) =>
-      request<OfficerReview>(`/api/inspections/${id}/review`, {
+    get: (id: string) => request<InspectionDetail>(`/api/inspections/${id}`),
+    upload: (formData: FormData) =>
+      fetch(`${API_URL}/api/inspections`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        credentials: "include",
+        body: formData,
+      }).then(async r => {
+        if (!r.ok) throw new ApiError(r.status, (await r.json()).error);
+        return r.json() as Promise<{ inspectionId: string; status: string }>;
       }),
-
+    review: (id: string, decision: string, note?: string) =>
+      request(`/api/inspections/${id}/review`, {
+        method: "POST",
+        body: JSON.stringify({ decision, note }),
+      }),
+    imageUrl: (id: string) => `${API_URL}/api/inspections/${id}/image`,
     reportUrl: (id: string) => `${API_URL}/api/inspections/${id}/report`,
   },
+  analytics: {
+    summary: () => request<AnalyticsSummary>("/api/analytics/summary"),
+    trends: () => request<TrendPoint[]>("/api/analytics/trends"),
+    violations: () => request<ViolationStat[]>("/api/analytics/violations"),
+  },
+  admin: {
+    officers: () => request<OfficerAdmin[]>("/api/admin/officers"),
+    createOfficer: (data: Record<string, string>) =>
+      request("/api/admin/officers", { method: "POST", body: JSON.stringify(data) }),
+    updateOfficer: (id: string, data: Record<string, unknown>) =>
+      request(`/api/admin/officers/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+    departments: () => request<Department[]>("/api/admin/departments"),
+    createDepartment: (data: { name: string; state: string }) =>
+      request("/api/admin/departments", { method: "POST", body: JSON.stringify(data) }),
+  },
 };
+
+// Types
+export interface Officer {
+  id: string; name: string; email: string; role: string;
+}
+export interface OfficerAdmin extends Officer {
+  isActive: boolean; lastLogin: string | null; departmentName: string | null;
+  departmentState: string | null; createdAt: string;
+}
+export interface Inspection {
+  id: string; status: string; productName: string | null;
+  productCategory: string | null; createdAt: string; updatedAt: string;
+  officerName: string | null; processingTimeMs: number | null;
+}
+export interface Declaration {
+  id: string; fieldName: string; rawValue: string | null;
+  boundingBox: { x: number; y: number; w: number; h: number } | null;
+  confidence: number | null;
+}
+export interface RuleResult {
+  id: string; ruleId: string; passed: boolean; severity: string;
+  reason: string | null; declarationId: string | null;
+}
+export interface InspectionDetail extends Inspection {
+  imagePath: string; declarations: Declaration[]; ruleResults: RuleResult[];
+}
+export interface AnalyticsSummary {
+  total: number; compliant: number; nonCompliant: number; needsReview: number;
+  complianceRate: number; todayCount: number; pendingCount: number; avgProcessingMs: number;
+}
+export interface TrendPoint {
+  date: string; total: number; compliant: number; nonCompliant: number; complianceRate: number;
+}
+export interface ViolationStat { ruleId: string; severity: string; count: number; }
+export interface Department { id: string; name: string; state: string; }
