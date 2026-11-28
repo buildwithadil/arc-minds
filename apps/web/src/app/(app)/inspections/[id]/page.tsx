@@ -107,9 +107,10 @@ export default function InspectionDetailPage() {
   const handleReview = async (action: "approve" | "flag") => {
     setReviewing(true);
     try {
-      await api.inspections.review(id, action);
-      setDetail(d => d ? { ...d, status: action === "approve" ? "compliant" : "non_compliant" } : d);
-      toast(action === "approve" ? "Marked compliant" : "Flagged as non-compliant", "success");
+      const decision = action === "approve" ? "accepted" : "overridden";
+      await api.inspections.review(id, decision);
+      setDetail(d => d ? { ...d, status: action === "approve" ? "compliant" : "needs_review" } : d);
+      toast(action === "approve" ? "Marked compliant" : "Flagged for follow-up", "success");
     } catch {
       toast("Review failed", "error");
     } finally {
@@ -275,7 +276,7 @@ export default function InspectionDetailPage() {
             </div>
 
             {/* Review panel */}
-            {detail.status === "needs_review" && (
+            {(detail.status === "needs_review" || detail.status === "non_compliant") && (
               <div className="border-t border-slate-100 p-4 space-y-2">
                 <p className="text-xs font-semibold text-slate-700">Officer Review</p>
                 <div className="flex gap-2">

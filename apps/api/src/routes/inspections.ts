@@ -170,7 +170,7 @@ router.get("/:id/image", requireAuth, async (req: AuthRequest, res: Response) =>
     res.status(404).json({ error: "Image file not found" });
     return;
   }
-  res.sendFile(image_path);
+  res.sendFile(path.resolve(image_path));
 });
 
 router.post("/:id/review", requireAuth, async (req: AuthRequest, res: Response) => {

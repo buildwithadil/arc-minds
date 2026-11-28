@@ -6,6 +6,20 @@ export class ApiError extends Error {
   }
 }
 
+// Convert snake_case keys to camelCase recursively (PostgreSQL returns snake_case)
+function toCamel(obj: unknown): unknown {
+  if (Array.isArray(obj)) return obj.map(toCamel);
+  if (obj !== null && typeof obj === "object") {
+    return Object.fromEntries(
+      Object.entries(obj as Record<string, unknown>).map(([k, v]) => [
+        k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()),
+        toCamel(v),
+      ])
+    );
+  }
+  return obj;
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
@@ -21,7 +35,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     throw new ApiError(res.status, body.error || res.statusText);
   }
 
-  return res.json() as Promise<T>;
+  const json = await res.json();
+  return toCamel(json) as T;
 }
 
 export const api = {
@@ -49,7 +64,8 @@ export const api = {
         body: formData,
       }).then(async r => {
         if (!r.ok) throw new ApiError(r.status, (await r.json()).error);
-        return r.json() as Promise<{ inspectionId: string; status: string }>;
+        const json = await r.json();
+        return toCamel(json) as { inspectionId: string; status: string };
       }),
     review: (id: string, decision: string, note?: string) =>
       request(`/api/inspections/${id}/review`, {
