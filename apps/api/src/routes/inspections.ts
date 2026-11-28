@@ -28,7 +28,10 @@ const upload = multer({
   }),
   limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (!file.mimetype.startsWith("image/")) {
+    // Accept all image/* types including image/jxl, image/heic, image/avif
+    const isImage = file.mimetype.startsWith("image/") ||
+      file.originalname.match(/\.(jxl|heic|heif|avif)$/i);
+    if (!isImage) {
       cb(new Error("Only image files are accepted"));
       return;
     }

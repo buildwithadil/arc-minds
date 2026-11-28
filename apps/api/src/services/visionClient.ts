@@ -1,23 +1,50 @@
 import fs from "fs";
+import path from "path";
+import os from "os";
+import { execSync } from "child_process";
+import sharp from "sharp";
 import type { ExtractResponse } from "@arc-minds/shared-types";
 
 const VISION_URL = process.env.VISION_SERVICE_URL || "http://localhost:8000";
 
+// Formats sharp cannot decode — need sips (macOS) fallback
+const SHARP_UNSUPPORTED = new Set([".jxl", ".heic", ".heif", ".avif"]);
+
+async function toJpegBuffer(imagePath: string): Promise<Buffer> {
+  const ext = path.extname(imagePath).toLowerCase();
+
+  // Try sips for formats sharp can't handle (macOS only, no-op on Linux in Docker)
+  if (SHARP_UNSUPPORTED.has(ext) && os.platform() === "darwin") {
+    try {
+      const tmpOut = path.join(os.tmpdir(), `arc-conv-${Date.now()}.jpg`);
+      execSync(`sips -s format jpeg "${imagePath}" --out "${tmpOut}"`, { stdio: "pipe" });
+      const buf = fs.readFileSync(tmpOut);
+      fs.unlinkSync(tmpOut);
+      return buf;
+    } catch (e) {
+      console.warn("[vision] sips conversion failed:", e);
+    }
+  }
+
+  // Sharp handles JPEG, PNG, WEBP, TIFF, BMP, GIF, etc.
+  try {
+    return await sharp(imagePath).rotate().jpeg({ quality: 95 }).toBuffer();
+  } catch {
+    // Last resort: send raw bytes and let the vision service try
+    return fs.readFileSync(imagePath);
+  }
+}
+
 export async function extractFromImage(imagePath: string): Promise<ExtractResponse> {
-  const fileBuffer = fs.readFileSync(imagePath);
-  const fileName = imagePath.split("/").pop() ?? "image.jpg";
-  const ext = fileName.split(".").pop()?.toLowerCase() ?? "jpg";
-  const mimeMap: Record<string, string> = {
-    jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
-    webp: "image/webp", bmp: "image/bmp", tiff: "image/tiff", heic: "image/heic",
-  };
-  const mimeType = mimeMap[ext] || "image/jpeg";
+  const imageBuffer = await toJpegBuffer(imagePath);
+
   const form = new FormData();
-  form.append("image", new File([fileBuffer], fileName, { type: mimeType }));
+  form.append("image", new File([imageBuffer], "image.jpg", { type: "image/jpeg" }));
 
   const res = await fetch(`${VISION_URL}/extract`, {
     method: "POST",
     body: form,
+    signal: AbortSignal.timeout(60_000),
   });
 
   if (!res.ok) {
