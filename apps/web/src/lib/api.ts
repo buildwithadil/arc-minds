@@ -95,6 +95,8 @@ export const api = {
     departments: () => request<Department[]>("/api/admin/departments"),
     createDepartment: (data: { name: string; state?: string }) =>
       request("/api/admin/departments", { method: "POST", body: JSON.stringify(data) }),
+    invalidateSessions: (officerId: string) =>
+      request<{ revoked: number }>(`/api/admin/officers/${officerId}/invalidate-sessions`, { method: "POST" }),
   },
 };
 

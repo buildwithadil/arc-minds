@@ -13,6 +13,7 @@ const STATUS_TABS = [
   { label: "Non-Compliant", value: "non_compliant" },
   { label: "Pending", value: "needs_review" },
   { label: "Processing", value: "processing" },
+  { label: "Error", value: "error" },
 ];
 
 const PAGE_SIZE = 20;
@@ -122,9 +123,10 @@ export default function InspectionsPage() {
           <>
             {/* Header */}
             <div className="grid grid-cols-12 gap-4 px-6 py-3 border-b border-slate-100 bg-slate-50 rounded-t-2xl">
-              <span className="col-span-5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Product</span>
-              <span className="col-span-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Category</span>
-              <span className="col-span-2 text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</span>
+              <span className="col-span-4 text-xs font-semibold text-slate-500 uppercase tracking-wide">Product</span>
+              <span className="col-span-2 text-xs font-semibold text-slate-500 uppercase tracking-wide">Category</span>
+              <span className="col-span-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</span>
+              <span className="col-span-1 text-xs font-semibold text-slate-500 uppercase tracking-wide text-right">Time</span>
               <span className="col-span-2 text-xs font-semibold text-slate-500 uppercase tracking-wide text-right">Status</span>
             </div>
             <div className="divide-y divide-slate-50">
@@ -134,12 +136,15 @@ export default function InspectionsPage() {
                   href={`/inspections/${insp.id}`}
                   className="grid grid-cols-12 gap-4 px-6 py-3.5 hover:bg-slate-50 transition-colors items-center"
                 >
-                  <div className="col-span-5 min-w-0">
+                  <div className="col-span-4 min-w-0">
                     <p className="text-sm font-medium text-slate-800 truncate">{insp.productName || "—"}</p>
                     {insp.barcode && <p className="text-xs text-slate-400 font-mono">{insp.barcode}</p>}
                   </div>
-                  <p className="col-span-3 text-sm text-slate-500 truncate">{insp.category || "—"}</p>
-                  <p className="col-span-2 text-sm text-slate-500">{formatDate(insp.createdAt)}</p>
+                  <p className="col-span-2 text-sm text-slate-500 truncate">{insp.productCategory || insp.category || "—"}</p>
+                  <p className="col-span-3 text-xs text-slate-500">{formatDate(insp.createdAt)}</p>
+                  <p className="col-span-1 text-xs text-slate-400 text-right font-mono tabular-nums">
+                    {insp.processingTimeMs ? `${(insp.processingTimeMs / 1000).toFixed(1)}s` : "—"}
+                  </p>
                   <div className="col-span-2 flex justify-end">
                     <StatusBadge status={insp.status} />
                   </div>

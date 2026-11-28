@@ -275,6 +275,21 @@ export default function InspectionDetailPage() {
               )}
             </div>
 
+            {/* Error CTA */}
+            {detail.status === "error" && (
+              <div className="border-t border-slate-100 p-4">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center space-y-2">
+                  <p className="text-xs font-semibold text-slate-700">Processing Failed</p>
+                  <p className="text-xs text-slate-500">The image could not be processed. This may be due to an unsupported format, poor image quality, or a temporary service error.</p>
+                  <Link
+                    href="/upload"
+                    className="inline-block text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-4 py-2 rounded-lg hover:bg-blue-100 transition-colors"
+                  >
+                    Re-upload Image
+                  </Link>
+                </div>
+              </div>
+            )}
             {/* Review panel */}
             {(detail.status === "needs_review" || detail.status === "non_compliant") && (
               <div className="border-t border-slate-100 p-4 space-y-2">

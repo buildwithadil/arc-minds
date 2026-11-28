@@ -114,7 +114,12 @@ export default function AdminPage() {
   const toggleActive = async (o: OfficerAdmin) => {
     try {
       await api.admin.updateOfficer(o.id, { isActive: !o.isActive });
+      // Invalidate all existing sessions immediately when deactivating
+      if (o.isActive) {
+        await api.admin.invalidateSessions(o.id).catch(() => {});
+      }
       setOfficers(prev => prev.map(x => x.id === o.id ? { ...x, isActive: !x.isActive } : x));
+      toast(o.isActive ? "Officer deactivated & sessions revoked" : "Officer activated", "success");
     } catch { toast("Failed to update officer", "error"); }
   };
 
