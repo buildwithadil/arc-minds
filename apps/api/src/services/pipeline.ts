@@ -40,11 +40,10 @@ export async function runPipeline(inspectionId: string, imagePath: string): Prom
     // Step 4: Rule engine
     await runRuleEngine(inspectionId, declarations);
   } catch (err) {
-    // Mark inspection as errored so the UI can surface it
+    console.error("[pipeline] FAILED for inspection %s:", inspectionId, err);
     await pool.query(
       "UPDATE inspections SET status = $1, updated_at = now() WHERE id = $2",
       ["needs_review", inspectionId]
     );
-    throw err;
   }
 }

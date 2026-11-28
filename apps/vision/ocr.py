@@ -5,7 +5,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-OCR_ENGINE = os.getenv("OCR_ENGINE", "paddleocr").lower()
+OCR_ENGINE = os.getenv("OCR_ENGINE", "tesseract").lower()
 
 _paddle_ocr = None
 _tesseract_available = False
@@ -83,24 +83,27 @@ def _extract_paddle(image_bytes: bytes) -> list[dict[str, Any]]:
 def _extract_tesseract(image_bytes: bytes) -> list[dict[str, Any]]:
     import pytesseract
     from PIL import Image
-    import pandas as pd
 
     img = Image.open(io.BytesIO(image_bytes))
-    data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DATAFRAME)
-    data = data[data["conf"] > 0].dropna(subset=["text"])
-    data = data[data["text"].str.strip() != ""]
+    # Use DICT output — no pandas dependency
+    data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DICT)
 
     regions = []
-    for _, row in data.iterrows():
+    n_boxes = len(data["text"])
+    for i in range(n_boxes):
+        conf = int(data["conf"][i])
+        text = str(data["text"][i]).strip()
+        if conf <= 0 or not text:
+            continue
         regions.append({
-            "text": str(row["text"]).strip(),
+            "text": text,
             "boundingBox": {
-                "x": int(row["left"]),
-                "y": int(row["top"]),
-                "w": int(row["width"]),
-                "h": int(row["height"]),
+                "x": int(data["left"][i]),
+                "y": int(data["top"][i]),
+                "w": int(data["width"][i]),
+                "h": int(data["height"][i]),
             },
-            "confidence": round(float(row["conf"]) / 100, 4),
+            "confidence": round(conf / 100, 4),
         })
 
     return regions
