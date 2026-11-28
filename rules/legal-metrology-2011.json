@@ -1,0 +1,100 @@
+[
+  {
+    "id": "LM-R6-MRP-PRESENT",
+    "description": "Retail package must declare MRP inclusive of all taxes",
+    "field": "mrp",
+    "check": "present",
+    "severity": "violation",
+    "legalReference": "Rule 6(1)(f), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-MRP-FORMAT",
+    "description": "MRP must be expressed in Indian Rupees with ₹ symbol",
+    "field": "mrp",
+    "check": "regex_format",
+    "pattern": "₹\\s*\\d+(\\.\\d{1,2})?",
+    "severity": "warning",
+    "legalReference": "Rule 6(1)(f), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-NET-QTY-PRESENT",
+    "description": "Net quantity or net content must be declared on the package",
+    "field": "net_quantity",
+    "check": "present",
+    "severity": "violation",
+    "legalReference": "Rule 6(1)(b), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-NET-QTY-FORMAT",
+    "description": "Net quantity must be expressed in standard SI units (g, kg, ml, L, nos)",
+    "field": "net_quantity",
+    "check": "regex_format",
+    "pattern": "\\d+(\\.\\d+)?\\s*(g|kg|ml|L|nos|pieces?|pcs?)\\b",
+    "severity": "violation",
+    "legalReference": "Rule 6(1)(b) and Schedule II, Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-MFG-DATE-PRESENT",
+    "description": "Month and year of manufacture must be declared",
+    "field": "mfg_date",
+    "check": "present",
+    "severity": "violation",
+    "legalReference": "Rule 6(1)(g), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-MFG-DATE-VALID",
+    "description": "Manufacturing date must be a valid calendar date",
+    "field": "mfg_date",
+    "check": "date_valid",
+    "severity": "warning",
+    "legalReference": "Rule 6(1)(g), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-EXPIRY-DATE-VALID",
+    "description": "Best before / expiry date must be a valid calendar date",
+    "field": "expiry_date",
+    "check": "date_valid",
+    "severity": "warning",
+    "legalReference": "Rule 6(1)(g), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-MFG-NAME-PRESENT",
+    "description": "Name and address of manufacturer, packer, or importer must be declared",
+    "field": "manufacturer_name",
+    "check": "present",
+    "severity": "violation",
+    "legalReference": "Rule 6(1)(c), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-MFG-ADDR-PRESENT",
+    "description": "Complete address of manufacturer must be present",
+    "field": "manufacturer_address",
+    "check": "present",
+    "severity": "violation",
+    "legalReference": "Rule 6(1)(c), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-CONSUMER-CARE",
+    "description": "Consumer care details (helpline number or email) should be present for food products",
+    "field": "consumer_care",
+    "check": "present",
+    "severity": "info",
+    "legalReference": "Rule 6(1)(k), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-COUNTRY-ORIGIN",
+    "description": "Country of origin must be declared for imported goods",
+    "field": "country_of_origin",
+    "check": "present",
+    "severity": "warning",
+    "legalReference": "Rule 6(1)(d), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-LICENSE-NO",
+    "description": "FSSAI license / registration number should be present for food products",
+    "field": "fssai_or_license",
+    "check": "present",
+    "severity": "info",
+    "legalReference": "Food Safety and Standards (Labelling and Display) Regulations, 2020"
+  }
+]
