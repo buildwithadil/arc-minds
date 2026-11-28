@@ -23,7 +23,8 @@ def health():
 
 @app.post("/extract")
 async def extract(image: UploadFile = File(...)):
-    if not image.content_type or not image.content_type.startswith("image/"):
+    allowed_types = {"image/jpeg", "image/png", "image/webp", "image/bmp", "image/tiff", "image/heic", "image/heif"}
+    if not image.content_type or (not image.content_type.startswith("image/") and image.content_type not in allowed_types):
         raise HTTPException(status_code=400, detail="File must be an image")
 
     raw_bytes = await image.read()

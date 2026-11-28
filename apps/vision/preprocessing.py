@@ -1,5 +1,7 @@
+import io
 import cv2
 import numpy as np
+from PIL import Image
 from typing import Tuple
 
 
@@ -8,8 +10,18 @@ def preprocess_image(raw_bytes: bytes) -> Tuple[bytes, np.ndarray]:
     Decode, deskew, denoise, and normalize the image.
     Returns preprocessed JPEG bytes and the numpy array for quality analysis.
     """
+    # Try OpenCV first
     nparr = np.frombuffer(raw_bytes, np.uint8)
     img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+
+    # Fallback to Pillow (handles PNG, WEBP, BMP, TIFF, HEIC via pillow-heif, etc.)
+    if img is None:
+        try:
+            pil_img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
+            img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+        except Exception as e:
+            raise ValueError(f"Could not decode image: {e}")
+
     if img is None:
         raise ValueError("Could not decode image")
 
