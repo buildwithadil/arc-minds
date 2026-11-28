@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 type AdminTab = "officers" | "departments";
 
 function CreateOfficerModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
-  const { addToast } = useToast();
+  const { toast } = useToast();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,11 +30,11 @@ function CreateOfficerModal({ onClose, onSuccess }: { onClose: () => void; onSuc
     setLoading(true);
     try {
       await api.admin.createOfficer({ name, email, password, role, departmentId: deptId || undefined });
-      addToast("Officer created", "success");
+      toast("Officer created", "success");
       onSuccess();
       onClose();
     } catch (err) {
-      addToast(err instanceof ApiError ? err.message : "Failed to create officer", "error");
+      toast(err instanceof ApiError ? err.message : "Failed to create officer", "error");
     } finally { setLoading(false); }
   };
 
@@ -90,7 +90,7 @@ function CreateOfficerModal({ onClose, onSuccess }: { onClose: () => void; onSuc
 export default function AdminPage() {
   const { officer } = useAuth();
   const router = useRouter();
-  const { addToast } = useToast();
+  const { toast } = useToast();
   const [tab, setTab] = useState<AdminTab>("officers");
   const [officers, setOfficers] = useState<OfficerAdmin[]>([]);
   const [depts, setDepts] = useState<Department[]>([]);
@@ -113,9 +113,9 @@ export default function AdminPage() {
 
   const toggleActive = async (o: OfficerAdmin) => {
     try {
-      await api.admin.updateOfficer(o.id, { active: !o.active });
-      setOfficers(prev => prev.map(x => x.id === o.id ? { ...x, active: !x.active } : x));
-    } catch { addToast("Failed to update officer", "error"); }
+      await api.admin.updateOfficer(o.id, { isActive: !o.isActive });
+      setOfficers(prev => prev.map(x => x.id === o.id ? { ...x, isActive: !x.isActive } : x));
+    } catch { toast("Failed to update officer", "error"); }
   };
 
   const createDept = async (e: FormEvent) => {
@@ -123,12 +123,12 @@ export default function AdminPage() {
     if (!newDeptName.trim()) return;
     setCreatingDept(true);
     try {
-      await api.admin.createDepartment({ name: newDeptName.trim() });
+      await api.admin.createDepartment({ name: newDeptName.trim(), state: "" });
       setNewDeptName("");
       reload();
-      addToast("Department created", "success");
+      toast("Department created", "success");
     } catch (err) {
-      addToast(err instanceof ApiError ? err.message : "Failed to create department", "error");
+      toast(err instanceof ApiError ? err.message : "Failed to create department", "error");
     } finally { setCreatingDept(false); }
   };
 
@@ -205,12 +205,12 @@ export default function AdminPage() {
                           onClick={() => toggleActive(o)}
                           className={[
                             "w-10 h-5 rounded-full transition-colors duration-200 relative focus:outline-none focus:ring-2 focus:ring-offset-1",
-                            o.active ? "bg-green-500 focus:ring-green-500" : "bg-slate-200 focus:ring-slate-400",
+                            o.isActive ? "bg-green-500 focus:ring-green-500" : "bg-slate-200 focus:ring-slate-400",
                           ].join(" ")}
                         >
                           <span className={[
                             "absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200",
-                            o.active ? "translate-x-5" : "translate-x-0.5",
+                            o.isActive ? "translate-x-5" : "translate-x-0.5",
                           ].join(" ")} />
                         </button>
                       </div>
@@ -240,7 +240,7 @@ export default function AdminPage() {
                   <div key={d.id} className="flex items-center justify-between px-4 py-3 rounded-xl border border-slate-100 bg-slate-50">
                     <div>
                       <p className="text-sm font-medium text-slate-800">{d.name}</p>
-                      {d.code && <p className="text-xs text-slate-400 font-mono">{d.code}</p>}
+                      {d.state && <p className="text-xs text-slate-400">{d.state}</p>}
                     </div>
                     <span className="text-xs text-slate-400">{d.officerCount ?? 0} officers</span>
                   </div>

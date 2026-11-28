@@ -61,17 +61,23 @@ export const api = {
   },
   analytics: {
     summary: () => request<AnalyticsSummary>("/api/analytics/summary"),
-    trends: () => request<TrendPoint[]>("/api/analytics/trends"),
-    violations: () => request<ViolationStat[]>("/api/analytics/violations"),
+    trends: (period?: string) => {
+      const qs = period ? `?period=${period}` : "";
+      return request<TrendPoint[]>(`/api/analytics/trends${qs}`);
+    },
+    violations: (period?: string) => {
+      const qs = period ? `?period=${period}` : "";
+      return request<ViolationStat[]>(`/api/analytics/violations${qs}`);
+    },
   },
   admin: {
     officers: () => request<OfficerAdmin[]>("/api/admin/officers"),
-    createOfficer: (data: Record<string, string>) =>
+    createOfficer: (data: Record<string, string | undefined>) =>
       request("/api/admin/officers", { method: "POST", body: JSON.stringify(data) }),
     updateOfficer: (id: string, data: Record<string, unknown>) =>
       request(`/api/admin/officers/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     departments: () => request<Department[]>("/api/admin/departments"),
-    createDepartment: (data: { name: string; state: string }) =>
+    createDepartment: (data: { name: string; state?: string }) =>
       request("/api/admin/departments", { method: "POST", body: JSON.stringify(data) }),
   },
 };
@@ -86,7 +92,8 @@ export interface OfficerAdmin extends Officer {
 }
 export interface Inspection {
   id: string; status: string; productName: string | null;
-  productCategory: string | null; createdAt: string; updatedAt: string;
+  productCategory: string | null; barcode?: string | null; category?: string | null;
+  createdAt: string; updatedAt: string;
   officerName: string | null; processingTimeMs: number | null;
 }
 export interface Declaration {
@@ -95,11 +102,13 @@ export interface Declaration {
   confidence: number | null;
 }
 export interface RuleResult {
-  id: string; ruleId: string; passed: boolean; severity: string;
-  reason: string | null; declarationId: string | null;
+  id: string; ruleId: string; ruleName?: string; passed: boolean; severity: string;
+  reason: string | null; message?: string | null; declarationId: string | null;
 }
+export interface AuditEntry { action: string; timestamp: string; actor?: string; }
 export interface InspectionDetail extends Inspection {
   imagePath: string; declarations: Declaration[]; ruleResults: RuleResult[];
+  auditLog?: AuditEntry[];
 }
 export interface AnalyticsSummary {
   total: number; compliant: number; nonCompliant: number; needsReview: number;
@@ -108,5 +117,5 @@ export interface AnalyticsSummary {
 export interface TrendPoint {
   date: string; total: number; compliant: number; nonCompliant: number; complianceRate: number;
 }
-export interface ViolationStat { ruleId: string; severity: string; count: number; }
-export interface Department { id: string; name: string; state: string; }
+export interface ViolationStat { ruleId: string; ruleName?: string; severity: string; count: number; }
+export interface Department { id: string; name: string; state: string; officerCount?: number; }

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { api, InspectionDetail, RuleResult, ApiError } from "@/lib/api";
+import { api, InspectionDetail, RuleResult, ApiError, AuditEntry } from "@/lib/api";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -37,9 +37,9 @@ function RuleRow({ rule }: { rule: RuleResult }) {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs font-mono text-slate-400">{rule.ruleId}</span>
-          <span className="text-sm font-semibold text-slate-800">{rule.ruleName}</span>
+          {rule.ruleName && <span className="text-sm font-semibold text-slate-800">{rule.ruleName}</span>}
         </div>
-        {rule.message && <p className="text-xs text-slate-600 mt-1">{rule.message}</p>}
+        {rule.reason && <p className="text-xs text-slate-600 mt-1">{rule.reason}</p>}
       </div>
     </div>
   );
@@ -47,7 +47,7 @@ function RuleRow({ rule }: { rule: RuleResult }) {
 
 export default function InspectionDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { addToast } = useToast();
+  const { toast } = useToast();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
@@ -60,7 +60,7 @@ export default function InspectionDetailPage() {
   useEffect(() => {
     api.inspections.get(id)
       .then(setDetail)
-      .catch(err => addToast(err instanceof ApiError ? err.message : "Failed to load", "error"))
+      .catch(err => toast(err instanceof ApiError ? err.message : "Failed to load", "error"))
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -77,9 +77,9 @@ export default function InspectionDetailPage() {
     ctx.drawImage(img, 0, 0);
 
     detail.declarations.forEach(decl => {
-      if (!decl.bbox) return;
-      const [x, y, w, h] = decl.bbox;
-      const isHovered = hovered === decl.field;
+      if (!decl.boundingBox) return;
+      const { x, y, w, h } = decl.boundingBox;
+      const isHovered = hovered === decl.fieldName;
       ctx.strokeStyle = isHovered ? "#1D4ED8" : "#16A34A";
       ctx.lineWidth = isHovered ? 3 : 2;
       ctx.fillStyle = isHovered ? "rgba(29,78,216,0.1)" : "rgba(22,163,74,0.08)";
@@ -89,7 +89,7 @@ export default function InspectionDetailPage() {
       if (isHovered) {
         ctx.fillStyle = "#1D4ED8";
         ctx.font = "bold 14px Inter, sans-serif";
-        ctx.fillText(decl.field, x + 4, y - 4);
+        ctx.fillText(decl.fieldName, x + 4, y - 4);
       }
     });
   };
@@ -109,9 +109,9 @@ export default function InspectionDetailPage() {
     try {
       await api.inspections.review(id, action);
       setDetail(d => d ? { ...d, status: action === "approve" ? "compliant" : "non_compliant" } : d);
-      addToast(action === "approve" ? "Marked compliant" : "Flagged as non-compliant", "success");
+      toast(action === "approve" ? "Marked compliant" : "Flagged as non-compliant", "success");
     } catch {
-      addToast("Review failed", "error");
+      toast("Review failed", "error");
     } finally {
       setReviewing(false);
     }
@@ -134,8 +134,8 @@ export default function InspectionDetailPage() {
     </div>
   );
 
-  const passed = detail.rules.filter(r => r.passed).length;
-  const failed = detail.rules.filter(r => !r.passed).length;
+  const passed = detail.ruleResults.filter(r => r.passed).length;
+  const failed = detail.ruleResults.filter(r => !r.passed).length;
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -153,7 +153,7 @@ export default function InspectionDetailPage() {
           <div className="flex items-center gap-3 mt-2">
             <StatusBadge status={detail.status} />
             <span className="text-xs text-slate-400">{formatDate(detail.createdAt)}</span>
-            {detail.category && <span className="text-xs text-slate-400">{detail.category}</span>}
+            {detail.productCategory && <span className="text-xs text-slate-400">{detail.productCategory}</span>}
           </div>
         </div>
         <a
@@ -229,33 +229,35 @@ export default function InspectionDetailPage() {
             <div className="flex-1 overflow-y-auto p-4 space-y-2">
               {tab === "fields" && detail.declarations.map(decl => (
                 <div
-                  key={decl.field}
-                  onMouseEnter={() => setHoveredField(decl.field)}
+                  key={decl.fieldName}
+                  onMouseEnter={() => setHoveredField(decl.fieldName)}
                   onMouseLeave={() => setHoveredField(null)}
                   className={[
                     "flex items-start gap-3 px-3 py-2.5 rounded-xl border cursor-default transition-all duration-100",
-                    hoveredField === decl.field
+                    hoveredField === decl.fieldName
                       ? "border-blue-200 bg-blue-50"
                       : "border-slate-100 bg-white hover:bg-slate-50",
                   ].join(" ")}
                 >
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-slate-700">{decl.field}</p>
-                    <p className="text-sm text-slate-900 mt-0.5 break-words">{decl.value || <span className="text-slate-400 italic">Not found</span>}</p>
+                    <p className="text-xs font-semibold text-slate-700">{decl.fieldName}</p>
+                    <p className="text-sm text-slate-900 mt-0.5 break-words">
+                      {decl.rawValue || <span className="text-slate-400 italic">Not found</span>}
+                    </p>
                   </div>
-                  {decl.confidence !== undefined && (
+                  {decl.confidence !== null && decl.confidence !== undefined && (
                     <span className="text-xs text-slate-400 flex-shrink-0">{Math.round(decl.confidence * 100)}%</span>
                   )}
                 </div>
               ))}
 
-              {tab === "rules" && detail.rules.map(rule => (
+              {tab === "rules" && detail.ruleResults.map(rule => (
                 <RuleRow key={rule.ruleId} rule={rule} />
               ))}
 
               {tab === "timeline" && (
                 <div className="space-y-3">
-                  {detail.auditLog?.map((entry, i) => (
+                  {detail.auditLog && detail.auditLog.length > 0 ? detail.auditLog.map((entry: AuditEntry, i: number) => (
                     <div key={i} className="flex gap-3">
                       <div className="flex flex-col items-center">
                         <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5" />
@@ -267,7 +269,7 @@ export default function InspectionDetailPage() {
                         {entry.actor && <p className="text-xs text-slate-400">{entry.actor}</p>}
                       </div>
                     </div>
-                  )) ?? <p className="text-sm text-slate-400 text-center py-4">No timeline entries</p>}
+                  )) : <p className="text-sm text-slate-400 text-center py-4">No timeline entries</p>}
                 </div>
               )}
             </div>

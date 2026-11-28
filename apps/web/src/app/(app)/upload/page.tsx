@@ -14,7 +14,7 @@ const CATEGORIES = [
 
 export default function UploadPage() {
   const router = useRouter();
-  const { addToast } = useToast();
+  const { toast } = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -25,8 +25,8 @@ export default function UploadPage() {
   const [loading, setLoading] = useState(false);
 
   const accept = (f: File) => {
-    if (!f.type.startsWith("image/")) { addToast("Only image files are supported", "error"); return; }
-    if (f.size > 20 * 1024 * 1024) { addToast("Image must be under 20 MB", "error"); return; }
+    if (!f.type.startsWith("image/")) { toast("Only image files are supported", "error"); return; }
+    if (f.size > 20 * 1024 * 1024) { toast("Image must be under 20 MB", "error"); return; }
     setFile(f);
     setPreview(URL.createObjectURL(f));
   };
@@ -43,7 +43,7 @@ export default function UploadPage() {
   }, []);
 
   const onSubmit = async () => {
-    if (!file) { addToast("Please select a package image", "error"); return; }
+    if (!file) { toast("Please select a package image", "error"); return; }
     setLoading(true);
     try {
       const form = new FormData();
@@ -53,11 +53,11 @@ export default function UploadPage() {
       if (barcode) form.append("barcode", barcode);
       if (notes) form.append("notes", notes);
 
-      const { id } = await api.inspections.create(form);
-      addToast("Inspection submitted — processing now", "success");
-      router.push(`/inspections/${id}`);
+      const res = await api.inspections.upload(form);
+      toast("Inspection submitted — processing now", "success");
+      router.push(`/inspections/${res.inspectionId}`);
     } catch (err) {
-      addToast(err instanceof ApiError ? err.message : "Upload failed", "error");
+      toast(err instanceof ApiError ? err.message : "Upload failed", "error");
       setLoading(false);
     }
   };
