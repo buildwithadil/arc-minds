@@ -1,7 +1,7 @@
 [
   {
     "id": "LM-R6-MRP-PRESENT",
-    "description": "Retail package must declare MRP inclusive of all taxes",
+    "description": "Retail package must declare Maximum Retail Price inclusive of all taxes",
     "field": "mrp",
     "check": "present",
     "severity": "violation",
@@ -9,11 +9,11 @@
   },
   {
     "id": "LM-R6-MRP-FORMAT",
-    "description": "MRP must be expressed in Indian Rupees with ₹ symbol",
+    "description": "MRP must be expressed in Indian Rupees with ₹ symbol or 'Rs.' prefix followed by a numeric value",
     "field": "mrp",
     "check": "regex_format",
-    "pattern": "₹\\s*\\d+(\\.\\d{1,2})?",
-    "severity": "warning",
+    "pattern": "(₹|Rs\\.?|MRP\\s*[:=]?\\s*(?:Rs\\.?|₹)?)\\s*\\d+(\\.\\d{1,2})?",
+    "severity": "violation",
     "legalReference": "Rule 6(1)(f), Legal Metrology (Packaged Commodities) Rules, 2011"
   },
   {
@@ -26,16 +26,16 @@
   },
   {
     "id": "LM-R6-NET-QTY-FORMAT",
-    "description": "Net quantity must be expressed in standard SI units (g, kg, ml, L, nos)",
+    "description": "Net quantity must be expressed in standard SI units (g, kg, ml, L, nos, pieces)",
     "field": "net_quantity",
     "check": "regex_format",
-    "pattern": "\\d+(\\.\\d+)?\\s*(g|kg|ml|L|nos|pieces?|pcs?)\\b",
+    "pattern": "\\d+(\\.\\d+)?\\s*(g|gm|gms|gram|grams|kg|kgs|kilogram|ml|mL|millilitre|l|L|litre|liter|nos|no\\.|pieces?|pcs?|tablets?|tabs?|capsules?|caps?)\\b",
     "severity": "violation",
     "legalReference": "Rule 6(1)(b) and Schedule II, Legal Metrology (Packaged Commodities) Rules, 2011"
   },
   {
     "id": "LM-R6-MFG-DATE-PRESENT",
-    "description": "Month and year of manufacture must be declared",
+    "description": "Month and year of manufacture or packing must be declared",
     "field": "mfg_date",
     "check": "present",
     "severity": "violation",
@@ -43,9 +43,25 @@
   },
   {
     "id": "LM-R6-MFG-DATE-VALID",
-    "description": "Manufacturing date must be a valid calendar date",
+    "description": "Manufacturing/packing date must be a valid calendar date",
     "field": "mfg_date",
     "check": "date_valid",
+    "severity": "violation",
+    "legalReference": "Rule 6(1)(g), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-MFG-DATE-NOT-FUTURE",
+    "description": "Manufacturing date must not be in the future",
+    "field": "mfg_date",
+    "check": "date_not_future",
+    "severity": "violation",
+    "legalReference": "Rule 6(1)(g), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-EXPIRY-PRESENT",
+    "description": "Best before / expiry date must be declared for perishable goods",
+    "field": "expiry_date",
+    "check": "present",
     "severity": "warning",
     "legalReference": "Rule 6(1)(g), Legal Metrology (Packaged Commodities) Rules, 2011"
   },
@@ -59,7 +75,7 @@
   },
   {
     "id": "LM-R6-MFG-NAME-PRESENT",
-    "description": "Name and address of manufacturer, packer, or importer must be declared",
+    "description": "Name of manufacturer, packer, or importer must be declared",
     "field": "manufacturer_name",
     "check": "present",
     "severity": "violation",
@@ -67,23 +83,41 @@
   },
   {
     "id": "LM-R6-MFG-ADDR-PRESENT",
-    "description": "Complete address of manufacturer must be present",
+    "description": "Complete address of manufacturer including PIN code must be present",
     "field": "manufacturer_address",
     "check": "present",
     "severity": "violation",
     "legalReference": "Rule 6(1)(c), Legal Metrology (Packaged Commodities) Rules, 2011"
   },
   {
+    "id": "LM-R6-MFG-ADDR-FORMAT",
+    "description": "Manufacturer address must include a valid 6-digit PIN code",
+    "field": "manufacturer_address",
+    "check": "regex_format",
+    "pattern": "\\b[1-9][0-9]{5}\\b",
+    "severity": "warning",
+    "legalReference": "Rule 6(1)(c), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
     "id": "LM-R6-CONSUMER-CARE",
-    "description": "Consumer care details (helpline number or email) should be present for food products",
+    "description": "Consumer care / grievance redressal details must be present",
     "field": "consumer_care",
     "check": "present",
+    "severity": "warning",
+    "legalReference": "Rule 6(1)(k), Legal Metrology (Packaged Commodities) Rules, 2011"
+  },
+  {
+    "id": "LM-R6-CONSUMER-CARE-FORMAT",
+    "description": "Consumer care details must include a phone number or email address",
+    "field": "consumer_care",
+    "check": "regex_format",
+    "pattern": "(\\d{10,12}|\\d{4}[\\s\\-]\\d{6,7}|[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}|1800[\\s\\-]?\\d+)",
     "severity": "info",
     "legalReference": "Rule 6(1)(k), Legal Metrology (Packaged Commodities) Rules, 2011"
   },
   {
     "id": "LM-R6-COUNTRY-ORIGIN",
-    "description": "Country of origin must be declared for imported goods",
+    "description": "Country of origin must be declared for all packaged commodities",
     "field": "country_of_origin",
     "check": "present",
     "severity": "warning",
@@ -91,10 +125,19 @@
   },
   {
     "id": "LM-R6-LICENSE-NO",
-    "description": "FSSAI license / registration number should be present for food products",
+    "description": "FSSAI license / registration number must be present for food products",
     "field": "fssai_or_license",
     "check": "present",
     "severity": "info",
     "legalReference": "Food Safety and Standards (Labelling and Display) Regulations, 2020"
+  },
+  {
+    "id": "LM-R6-LICENSE-FORMAT",
+    "description": "FSSAI license number must be a 14-digit number",
+    "field": "fssai_or_license",
+    "check": "regex_format",
+    "pattern": "\\b\\d{14}\\b",
+    "severity": "info",
+    "legalReference": "Food Safety and Standards Act, 2006 — Section 31"
   }
 ]

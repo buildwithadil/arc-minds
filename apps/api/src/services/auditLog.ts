@@ -9,7 +9,8 @@ type AuditAction =
   | "OVERRIDE"
   | "EXPORT"
   | "OFFICER_CREATED"
-  | "OFFICER_UPDATED";
+  | "OFFICER_UPDATED"
+  | "SESSIONS_REVOKED";
 
 export async function logAudit(
   officerId: string | null,

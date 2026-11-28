@@ -1,12 +1,20 @@
-import { Router, Response } from "express";
+import { Router, Response, NextFunction } from "express";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
-import { v4 as uuidv4 } from "uuid";
+import { v4 as uuidv4, validate as uuidValidate } from "uuid";
 import pool from "../db/pool";
 import { requireAuth, AuthRequest } from "../middleware/auth";
 import { runPipeline } from "../services/pipeline";
 import { logAudit } from "../services/auditLog";
+
+function validateUUID(req: AuthRequest, res: Response, next: NextFunction): void {
+  if (!uuidValidate(req.params.id)) {
+    res.status(400).json({ error: "Invalid inspection ID format" });
+    return;
+  }
+  next();
+}
 import type {
   CreateInspectionResponse,
   CreateReviewRequest,
@@ -132,7 +140,7 @@ router.get("/", requireAuth, async (req: AuthRequest, res: Response) => {
   res.json(response);
 });
 
-router.get("/:id", requireAuth, async (req: AuthRequest, res: Response) => {
+router.get("/:id", requireAuth, validateUUID, async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
 
   const [inspection, declarations, ruleResults] = await Promise.all([
@@ -159,7 +167,7 @@ router.get("/:id", requireAuth, async (req: AuthRequest, res: Response) => {
   });
 });
 
-router.get("/:id/image", requireAuth, async (req: AuthRequest, res: Response) => {
+router.get("/:id/image", requireAuth, validateUUID, async (req: AuthRequest, res: Response) => {
   const result = await pool.query(
     "SELECT image_path FROM inspections WHERE id = $1",
     [String(req.params.id)]
@@ -176,7 +184,7 @@ router.get("/:id/image", requireAuth, async (req: AuthRequest, res: Response) =>
   res.sendFile(path.resolve(image_path));
 });
 
-router.post("/:id/review", requireAuth, async (req: AuthRequest, res: Response) => {
+router.post("/:id/review", requireAuth, validateUUID, async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
   const { decision, note }: CreateReviewRequest = req.body;
 
@@ -204,7 +212,7 @@ router.post("/:id/review", requireAuth, async (req: AuthRequest, res: Response) 
   res.status(201).json(result.rows[0]);
 });
 
-router.get("/:id/report", requireAuth, async (req: AuthRequest, res: Response) => {
+router.get("/:id/report", requireAuth, validateUUID, async (req: AuthRequest, res: Response) => {
   const { generateReport } = await import("../services/reportGenerator");
   const pdf = await generateReport(String(req.params.id));
 

@@ -97,4 +97,57 @@ router.post("/departments", requireRole("admin"), async (req: AuthRequest, res: 
   res.status(201).json(result.rows[0]);
 });
 
+// Audit log export — for government auditors (admin only)
+router.get("/audit-logs", requireRole("admin"), async (req: AuthRequest, res: Response) => {
+  const { from, to, officerId, action, format } = req.query;
+
+  const conditions: string[] = [];
+  const values: unknown[] = [];
+  let idx = 1;
+
+  if (from) { conditions.push(`a.created_at >= $${idx++}`); values.push(from); }
+  if (to) { conditions.push(`a.created_at <= $${idx++}`); values.push(to); }
+  if (officerId) { conditions.push(`a.officer_id = $${idx++}`); values.push(officerId); }
+  if (action) { conditions.push(`a.action = $${idx++}`); values.push(action); }
+
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+
+  const result = await pool.query(`
+    SELECT a.id, a.action, a.resource, a.metadata, a.ip_address, a.created_at,
+           o.name as officer_name, o.email as officer_email, o.role as officer_role
+    FROM audit_logs a
+    LEFT JOIN officers o ON o.id = a.officer_id
+    ${where}
+    ORDER BY a.created_at DESC
+    LIMIT 10000
+  `, values);
+
+  if (format === "csv") {
+    const header = "timestamp,officer_name,officer_email,officer_role,action,resource,ip_address\n";
+    const rows = result.rows.map((r) =>
+      [r.created_at, r.officer_name, r.officer_email, r.officer_role, r.action, r.resource, r.ip_address]
+        .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
+        .join(",")
+    ).join("\n");
+
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", `attachment; filename="arc-audit-${new Date().toISOString().slice(0,10)}.csv"`);
+    res.send(header + rows);
+    return;
+  }
+
+  res.json(result.rows);
+});
+
+// Invalidate all sessions for an officer (after role change / deactivation)
+router.post("/officers/:id/invalidate-sessions", requireRole("admin"), async (req: AuthRequest, res: Response) => {
+  const { id } = req.params;
+  const { rowCount } = await pool.query(
+    "UPDATE sessions SET revoked = true WHERE officer_id = $1 AND revoked = false",
+    [id]
+  );
+  await logAudit(req.officerId!, "SESSIONS_REVOKED", `officer:${id}`, { count: rowCount }, req.socket.remoteAddress);
+  res.json({ revoked: rowCount });
+});
+
 export default router;

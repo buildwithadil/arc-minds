@@ -8,6 +8,7 @@ const STATUS_MAP: Record<
   non_compliant: { label: "Non-Compliant", variant: "danger" },
   needs_review: { label: "Needs Review", variant: "warning" },
   processing: { label: "Processing", variant: "info" },
+  error: { label: "Processing Error", variant: "neutral" },
 };
 
 export function StatusBadge({ status }: { status: string }) {

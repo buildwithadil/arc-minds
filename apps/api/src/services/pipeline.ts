@@ -12,6 +12,7 @@ import type { Declaration } from "@arc-minds/shared-types";
  * 4. Run rule engine → write rule_results, update inspection status
  */
 export async function runPipeline(inspectionId: string, imagePath: string): Promise<void> {
+  const startMs = Date.now();
   try {
     // Step 1: OCR
     const { regions } = await extractFromImage(imagePath);
@@ -37,13 +38,20 @@ export async function runPipeline(inspectionId: string, imagePath: string): Prom
       declarations.push(result.rows[0] as Declaration);
     }
 
-    // Step 4: Rule engine
+    // Step 4: Rule engine — also records final status
     await runRuleEngine(inspectionId, declarations);
+
+    // Record processing time on success
+    const processingMs = Date.now() - startMs;
+    await pool.query(
+      "UPDATE inspections SET processing_time_ms = $1 WHERE id = $2",
+      [processingMs, inspectionId]
+    );
   } catch (err) {
     console.error("[pipeline] FAILED for inspection %s:", inspectionId, err);
     await pool.query(
       "UPDATE inspections SET status = $1, updated_at = now() WHERE id = $2",
-      ["needs_review", inspectionId]
+      ["error", inspectionId]
     );
   }
 }
