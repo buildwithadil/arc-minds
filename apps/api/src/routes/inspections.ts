@@ -148,7 +148,7 @@ router.post("/:id/review", requireAuth, async (req: AuthRequest, res: Response) 
 // GET /api/inspections/:id/report — download PDF report
 router.get("/:id/report", requireAuth, async (req: AuthRequest, res: Response) => {
   const { generateReport } = await import("../services/reportGenerator");
-  const pdf = await generateReport(req.params.id);
+  const pdf = await generateReport(String(req.params.id));
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader(
     "Content-Disposition",
