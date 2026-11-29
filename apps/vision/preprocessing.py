@@ -25,12 +25,9 @@ def preprocess_image(raw_bytes: bytes) -> Tuple[bytes, np.ndarray]:
     if img is None:
         raise ValueError("Could not decode image")
 
-    img = _deskew(img)
-    img = _denoise(img)
-    img = _normalize_brightness(img)
-
-    _, encoded = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 95])
-    return encoded.tobytes(), img
+    # Return raw bytes for OCR — preprocessing filters degrade real product photos
+    # Keep the decoded img array only for quality flag detection
+    return raw_bytes, img
 
 
 def detect_quality_flags(img: np.ndarray) -> list[str]:

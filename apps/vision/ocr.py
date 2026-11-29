@@ -85,25 +85,45 @@ def _extract_tesseract(image_bytes: bytes) -> list[dict[str, Any]]:
     from PIL import Image
 
     img = Image.open(io.BytesIO(image_bytes))
-    # Use DICT output — no pandas dependency
     data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DICT)
 
-    regions = []
+    # Group words into lines by (block_num, par_num, line_num)
+    lines: dict[tuple, dict] = {}
     n_boxes = len(data["text"])
     for i in range(n_boxes):
         conf = int(data["conf"][i])
         text = str(data["text"][i]).strip()
-        if conf <= 0 or not text:
+        if conf < 20 or not text:
             continue
+        key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
+        if key not in lines:
+            lines[key] = {
+                "words": [],
+                "confs": [],
+                "x1": data["left"][i],
+                "y1": data["top"][i],
+                "x2": data["left"][i] + data["width"][i],
+                "y2": data["top"][i] + data["height"][i],
+            }
+        entry = lines[key]
+        entry["words"].append(text)
+        entry["confs"].append(conf)
+        entry["x1"] = min(entry["x1"], data["left"][i])
+        entry["y1"] = min(entry["y1"], data["top"][i])
+        entry["x2"] = max(entry["x2"], data["left"][i] + data["width"][i])
+        entry["y2"] = max(entry["y2"], data["top"][i] + data["height"][i])
+
+    regions = []
+    for entry in lines.values():
+        line_text = " ".join(entry["words"]).strip()
+        if len(line_text) < 2:
+            continue
+        avg_conf = sum(entry["confs"]) / len(entry["confs"])
+        x, y = entry["x1"], entry["y1"]
         regions.append({
-            "text": text,
-            "boundingBox": {
-                "x": int(data["left"][i]),
-                "y": int(data["top"][i]),
-                "w": int(data["width"][i]),
-                "h": int(data["height"][i]),
-            },
-            "confidence": round(conf / 100, 4),
+            "text": line_text,
+            "boundingBox": {"x": x, "y": y, "w": entry["x2"] - x, "h": entry["y2"] - y},
+            "confidence": round(avg_conf / 100, 4),
         })
 
     return regions

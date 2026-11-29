@@ -3,7 +3,15 @@ import path from "path";
 import os from "os";
 import { execSync } from "child_process";
 import sharp from "sharp";
-import type { ExtractResponse } from "@arc-minds/shared-types";
+interface OcrRegion {
+  text: string;
+  confidence: number;
+  boundingBox: { x: number; y: number; w: number; h: number } | null;
+}
+interface ExtractResponse {
+  regions: OcrRegion[];
+  processingMs?: number;
+}
 
 const VISION_URL = process.env.VISION_SERVICE_URL || "http://localhost:8000";
 
