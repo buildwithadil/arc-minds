@@ -1,24 +1,30 @@
 import pool from "../db/pool";
 import { extractFromImage } from "./visionClient";
-import { extractFields } from "./llmExtractor";
+import { extractFields, extractFieldsFromImage } from "./llmExtractor";
 import { runRuleEngine } from "../ruleEngine";
-import type { Declaration } from "@arc-minds/shared-types";
+import type { Declaration } from "../ruleEngine";
 
-/**
- * Full processing pipeline for a single inspection:
- * 1. Call vision service → OCR regions
- * 2. Call LLM extractor → structured fields
- * 3. Persist declarations to DB
- * 4. Run rule engine → write rule_results, update inspection status
- */
 export async function runPipeline(inspectionId: string, imagePath: string): Promise<void> {
   const startMs = Date.now();
   try {
-    // Step 1: OCR
-    const { regions } = await extractFromImage(imagePath);
+    let fields;
 
-    // Step 2: LLM structured extraction
-    const fields = await extractFields(regions);
+    // If Gemini key is available, use vision-direct extraction (much more accurate)
+    // Otherwise fall back to OCR → text LLM
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        console.log("[pipeline] Using Gemini Vision for direct field extraction");
+        fields = await extractFieldsFromImage(imagePath);
+      } catch (visionErr) {
+        console.warn("[pipeline] Gemini Vision failed, falling back to OCR:", visionErr);
+        const { regions } = await extractFromImage(imagePath);
+        fields = await extractFields(regions);
+      }
+    } else {
+      console.log("[pipeline] Using OCR → LLM text extraction");
+      const { regions } = await extractFromImage(imagePath);
+      fields = await extractFields(regions);
+    }
 
     // Step 3: Persist declarations
     const declarations: Declaration[] = [];
