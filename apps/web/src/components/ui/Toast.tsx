@@ -8,6 +8,18 @@ interface ToastContextType { toast: (message: string, type?: ToastType) => void;
 
 const ToastContext = createContext<ToastContextType>({ toast: () => {} });
 
+const ICONS: Record<ToastType, string> = {
+  success: "✓",
+  error: "✕",
+  info: "·",
+};
+
+const DOT_COLORS: Record<ToastType, string> = {
+  success: "bg-[var(--color-success)]",
+  error:   "bg-[var(--color-danger)]",
+  info:    "bg-[var(--color-info)]",
+};
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -17,32 +29,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4000);
   }, []);
 
-  const icons: Record<ToastType, string> = { success: "✓", error: "✕", info: "ℹ" };
-  const styles: Record<ToastType, string> = {
-    success: "border-l-4 border-[var(--color-success)]",
-    error: "border-l-4 border-[var(--color-danger)]",
-    info: "border-l-4 border-[var(--color-brand)]",
-  };
-  const iconColors: Record<ToastType, string> = {
-    success: "text-[var(--color-success)]",
-    error: "text-[var(--color-danger)]",
-    info: "text-[var(--color-brand)]",
-  };
-
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none">
+      {/* Apple-style: centered bottom, pill shape, dark glass */}
+      <div className="fixed bottom-8 left-0 right-0 z-50 flex flex-col items-center gap-2 pointer-events-none px-4">
         {toasts.map(t => (
           <div
             key={t.id}
             className={cn(
-              "animate-slide-in bg-white shadow-lg rounded-[10px] px-4 py-3 flex items-center gap-3 min-w-[280px] pointer-events-auto",
-              styles[t.type]
+              "animate-toast pointer-events-auto",
+              "flex items-center gap-2.5 px-5 py-3",
+              "rounded-[var(--radius-pill)] shadow-[var(--shadow-lg)]",
+              "text-sm font-medium text-white",
+              "backdrop-blur-xl",
             )}
+            style={{ background: "rgba(28,28,30,0.84)" }}
           >
-            <span className={cn("font-bold text-sm", iconColors[t.type])}>{icons[t.type]}</span>
-            <p className="text-sm text-[var(--color-text)]">{t.message}</p>
+            <span className={cn("w-2 h-2 rounded-full flex-shrink-0", DOT_COLORS[t.type])} />
+            {ICONS[t.type]} {t.message}
           </div>
         ))}
       </div>

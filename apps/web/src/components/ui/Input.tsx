@@ -13,7 +13,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="flex flex-col gap-1.5">
         {label && (
-          <label htmlFor={inputId} className="text-sm font-medium text-[var(--color-text)]">
+          <label htmlFor={inputId} className="text-sm font-medium text-[var(--color-text-secondary)]">
             {label}
           </label>
         )}
@@ -21,17 +21,20 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           className={cn(
-            "w-full px-3 py-2.5 text-sm bg-[var(--color-surface)] border rounded-[10px] outline-none transition-all duration-150",
-            "placeholder:text-[var(--color-text-muted)] text-[var(--color-text)]",
+            "w-full h-11 px-3 text-sm rounded-[var(--radius-md)]",
+            "bg-[var(--color-fill)] border border-[var(--color-border)]",
+            "text-[var(--color-text)] placeholder:text-[var(--color-text-placeholder)]",
+            "outline-none transition-all duration-[var(--dur-fast)]",
+            "focus:bg-[var(--color-surface)] focus:border-[var(--color-border-focus)]",
             error
-              ? "border-[var(--color-danger)] focus:ring-2 focus:ring-[var(--color-danger)]/20"
-              : "border-[var(--color-border)] focus:border-[var(--color-brand)] focus:ring-2 focus:ring-[var(--color-brand)]/20",
+              ? "border-[var(--color-danger)] focus:border-[var(--color-danger)]"
+              : "",
             className
           )}
           {...props}
         />
         {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
-        {hint && !error && <p className="text-xs text-[var(--color-text-muted)]">{hint}</p>}
+        {hint && !error && <p className="text-xs text-[var(--color-text-tertiary)]">{hint}</p>}
       </div>
     );
   }

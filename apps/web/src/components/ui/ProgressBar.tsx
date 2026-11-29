@@ -1,16 +1,19 @@
+import { cn } from "@/lib/utils";
+
 interface ProgressBarProps {
   value: number;
   max?: number;
   color?: string;
+  className?: string;
 }
 
-export function ProgressBar({ value, max = 100, color = "var(--color-brand)" }: ProgressBarProps) {
-  const pct = Math.min(100, Math.round((value / max) * 100));
+export function ProgressBar({ value, max = 100, color, className }: ProgressBarProps) {
+  const pct = Math.min(100, Math.max(0, (value / max) * 100));
   return (
-    <div className="w-full h-1.5 bg-[var(--color-border)] rounded-full overflow-hidden">
+    <div className={cn("h-1 w-full bg-[var(--color-fill-hover)] rounded-[var(--radius-pill)] overflow-hidden", className)}>
       <div
-        className="h-full rounded-full transition-all duration-500"
-        style={{ width: `${pct}%`, backgroundColor: color }}
+        className="h-full rounded-[var(--radius-pill)] transition-all duration-500 ease-out"
+        style={{ width: `${pct}%`, background: color || "var(--color-brand)" }}
       />
     </div>
   );
