@@ -6,11 +6,12 @@ import { api, Officer } from "./api";
 interface AuthContextType {
   officer: Officer | null;
   loading: boolean;
+  setOfficer: (officer: Officer | null) => void;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
-  officer: null, loading: true, logout: async () => {},
+  officer: null, loading: true, setOfficer: () => {}, logout: async () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -38,7 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ officer, loading, logout }}>
+    <AuthContext.Provider value={{ officer, loading, setOfficer, logout }}>
       {children}
     </AuthContext.Provider>
   );

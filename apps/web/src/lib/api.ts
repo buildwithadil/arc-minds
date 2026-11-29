@@ -48,6 +48,11 @@ export const api = {
       }),
     me: () => request<{ officer: Officer }>("/api/auth/me"),
     logout: () => request<{ success: boolean }>("/api/auth/logout", { method: "POST" }),
+    changePassword: (currentPassword: string, newPassword: string) =>
+      request<{ success: boolean }>("/api/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify({ currentPassword, newPassword }),
+      }),
   },
   inspections: {
     list: (params?: Record<string, string>) => {
