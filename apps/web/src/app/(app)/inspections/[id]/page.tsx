@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
+import { SectionErrorBoundary } from "@/components/ui/SectionErrorBoundary";
 import { useAuth } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
 
@@ -275,13 +276,15 @@ export default function InspectionDetailPage() {
               )}
 
               {tab === "rules" && (
-                detail.ruleResults.length === 0 ? (
-                  <p className="text-footnote text-center py-8">
-                    {detail.status === "processing" ? "Running compliance checks…" : "No rules checked yet"}
-                  </p>
-                ) : detail.ruleResults.map(rule => (
-                  <RuleRow key={rule.ruleId} rule={rule} />
-                ))
+                <SectionErrorBoundary label="compliance rules">
+                  {detail.ruleResults.length === 0 ? (
+                    <p className="text-footnote text-center py-8">
+                      {detail.status === "processing" ? "Running compliance checks…" : "No rules checked yet"}
+                    </p>
+                  ) : detail.ruleResults.map(rule => (
+                    <RuleRow key={rule.ruleId} rule={rule} />
+                  ))}
+                </SectionErrorBoundary>
               )}
 
               {tab === "timeline" && (

@@ -7,7 +7,9 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "lint": "eslint src --ext .ts",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@arc-minds/shared-types": "*",
@@ -37,7 +39,9 @@
     "@types/pg": "^8.11.10",
     "@types/sharp": "^0.31.1",
     "@types/uuid": "^10.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "ts-node-dev": "^2.0.0",
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "vitest": "^5.1.2"
   }
 }

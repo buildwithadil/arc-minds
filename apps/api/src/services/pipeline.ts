@@ -26,33 +26,44 @@ export async function runPipeline(inspectionId: string, imagePath: string): Prom
       fields = await extractFields(regions);
     }
 
-    // Step 3: Persist declarations
-    const declarations: Declaration[] = [];
-    for (const field of fields) {
-      const result = await pool.query(
-        `INSERT INTO declarations (inspection_id, field_name, raw_value, bounding_box, confidence)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING *`,
-        [
-          inspectionId,
-          field.fieldName,
-          field.rawValue,
-          JSON.stringify(field.boundingBox),
-          field.confidence,
-        ]
+    // Persist declarations + run rule engine inside a single transaction so
+    // partial results never reach the DB on failure
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      // Bulk-insert all declarations in one round-trip using unnest()
+      let declarations: Declaration[] = [];
+      if (fields.length > 0) {
+        const fieldNames = fields.map((f) => f.fieldName);
+        const rawValues = fields.map((f) => f.rawValue);
+        const boundingBoxes = fields.map((f) => JSON.stringify(f.boundingBox));
+        const confidences = fields.map((f) => f.confidence);
+
+        const { rows } = await client.query<Declaration>(
+          `INSERT INTO declarations (inspection_id, field_name, raw_value, bounding_box, confidence)
+           SELECT $1, unnest($2::text[]), unnest($3::text[]), unnest($4::text[])::jsonb, unnest($5::float[])
+           RETURNING *`,
+          [inspectionId, fieldNames, rawValues, boundingBoxes, confidences]
+        );
+        declarations = rows;
+      }
+
+      await runRuleEngine(inspectionId, declarations, client);
+
+      const processingMs = Date.now() - startMs;
+      await client.query(
+        "UPDATE inspections SET processing_time_ms = $1 WHERE id = $2",
+        [processingMs, inspectionId]
       );
-      declarations.push(result.rows[0] as Declaration);
+
+      await client.query("COMMIT");
+    } catch (txErr) {
+      await client.query("ROLLBACK");
+      throw txErr;
+    } finally {
+      client.release();
     }
-
-    // Step 4: Rule engine — also records final status
-    await runRuleEngine(inspectionId, declarations);
-
-    // Record processing time on success
-    const processingMs = Date.now() - startMs;
-    await pool.query(
-      "UPDATE inspections SET processing_time_ms = $1 WHERE id = $2",
-      [processingMs, inspectionId]
-    );
   } catch (err) {
     console.error("[pipeline] FAILED for inspection %s:", inspectionId, err);
     await pool.query(

@@ -8,9 +8,10 @@ from preprocessing import detect_quality_flags, preprocess_image
 
 app = FastAPI(title="ARC MINDS Vision Service", version="1.0.0")
 
+_allowed_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:4000").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allowed_origins,
     allow_methods=["POST"],
     allow_headers=["*"],
 )

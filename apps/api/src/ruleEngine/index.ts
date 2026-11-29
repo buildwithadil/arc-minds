@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { PoolClient } from "pg";
 import pool from "../db/pool";
 import { runCheck, Rule } from "./checks";
 
@@ -25,8 +26,10 @@ function loadRules(): Rule[] {
 
 export async function runRuleEngine(
   inspectionId: string,
-  declarations: Declaration[]
+  declarations: Declaration[],
+  client?: PoolClient
 ): Promise<void> {
+  const db = client ?? pool;
   const rules = loadRules();
 
   const byField = new Map<string, Declaration>();
@@ -47,11 +50,20 @@ export async function runRuleEngine(
     };
   });
 
-  for (const row of inserts) {
-    await pool.query(
+  // Bulk-insert all rule results in one round-trip
+  if (inserts.length > 0) {
+    const iIds = inserts.map((r) => r.inspectionId);
+    const rIds = inserts.map((r) => r.ruleId);
+    const passed = inserts.map((r) => r.passed);
+    const severities = inserts.map((r) => r.severity);
+    const reasons = inserts.map((r) => r.reason);
+    const declIds = inserts.map((r) => r.declarationId);
+
+    await db.query(
       `INSERT INTO rule_results (inspection_id, rule_id, passed, severity, reason, declaration_id)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [row.inspectionId, row.ruleId, row.passed, row.severity, row.reason, row.declarationId]
+       SELECT unnest($1::uuid[]), unnest($2::text[]), unnest($3::bool[]),
+              unnest($4::text[]), unnest($5::text[]), unnest($6::uuid[])`,
+      [iIds, rIds, passed, severities, reasons, declIds]
     );
   }
 
@@ -59,7 +71,7 @@ export async function runRuleEngine(
   const hasWarning = inserts.some((r) => !r.passed && r.severity === "warning");
   const status = hasViolation ? "non_compliant" : hasWarning ? "needs_review" : "compliant";
 
-  await pool.query(
+  await db.query(
     "UPDATE inspections SET status = $1, updated_at = now() WHERE id = $2",
     [status, inspectionId]
   );

@@ -84,6 +84,12 @@ router.post(
 
       const { product_name, product_category, barcode, notes } = req.body;
 
+      if (notes && typeof notes === "string" && notes.length > 2000) {
+        fs.unlinkSync(req.file.path);
+        res.status(400).json({ error: "notes must be 2000 characters or fewer" });
+        return;
+      }
+
       const result = await pool.query(
         `INSERT INTO inspections (image_path, created_by, product_name, product_category, barcode, notes)
          VALUES ($1, $2, $3, $4, $5, $6)
