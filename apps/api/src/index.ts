@@ -13,6 +13,9 @@ import adminRouter from "./routes/admin";
 const app = express();
 const PORT = process.env.PORT || 4000;
 
+// Trust one level of reverse proxy so req.ip gives the real client IP in audit logs
+app.set("trust proxy", 1);
+
 // Security headers — mandatory for government deployment
 app.use(helmet({
   contentSecurityPolicy: {
@@ -87,8 +90,8 @@ async function startup() {
     console.error("[startup] FATAL: DATABASE_URL is not set");
     process.exit(1);
   }
-  if (!process.env.LLM_API_KEY) {
-    console.warn("[startup] WARNING: LLM_API_KEY is not set — LLM extraction will use heuristic fallback");
+  if (!process.env.LLM_API_KEY && !process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
+    console.warn("[startup] WARNING: No LLM key set (LLM_API_KEY / GROQ_API_KEY / GEMINI_API_KEY) — using heuristic fallback");
   }
 
   // Purge expired/revoked sessions older than 24h

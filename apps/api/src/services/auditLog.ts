@@ -10,7 +10,8 @@ type AuditAction =
   | "EXPORT"
   | "OFFICER_CREATED"
   | "OFFICER_UPDATED"
-  | "SESSIONS_REVOKED";
+  | "SESSIONS_REVOKED"
+  | "PASSWORD_CHANGED";
 
 export async function logAudit(
   officerId: string | null,
