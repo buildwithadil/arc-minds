@@ -38,12 +38,11 @@ function statusLabel(status: string): string {
 }
 
 export async function generateReport(inspectionId: string): Promise<Buffer> {
-  const [inspection, declarations, ruleResults, review, officer] = await Promise.all([
+  const [inspection, declarations, ruleResults, review] = await Promise.all([
     pool.query("SELECT i.*, o.name as officer_name, o.email as officer_email, o.role as officer_role FROM inspections i LEFT JOIN officers o ON o.id = i.created_by WHERE i.id = $1", [inspectionId]),
     pool.query("SELECT * FROM declarations WHERE inspection_id = $1 ORDER BY field_name", [inspectionId]),
     pool.query("SELECT * FROM rule_results WHERE inspection_id = $1 ORDER BY passed ASC, severity DESC", [inspectionId]),
     pool.query("SELECT r.*, o.name as reviewer_name FROM officer_reviews r LEFT JOIN officers o ON o.id = r.officer_id WHERE r.inspection_id = $1 ORDER BY r.created_at DESC LIMIT 1", [inspectionId]),
-    pool.query("SELECT * FROM officers WHERE id = (SELECT created_by FROM inspections WHERE id = $1)", [inspectionId]),
   ]);
 
   if (!inspection.rows[0]) throw new Error(`Inspection ${inspectionId} not found`);
@@ -76,7 +75,7 @@ export async function generateReport(inspectionId: string): Promise<Buffer> {
     const statusX = 595 - margin - statusW;
     doc.fillColor("#ffffff").fontSize(8).font("Helvetica-Bold")
       .text("COMPLIANCE STATUS", statusX, 20, { width: statusW, align: "right" });
-    doc.fontSize(14).font("Helvetica-Bold").fillColor(insp.status === "compliant" ? "#86efac" : "#fca5a5")
+    doc.fontSize(14).font("Helvetica-Bold").fillColor(statusColor(insp.status))
       .text(statusLabel(insp.status), statusX, 36, { width: statusW, align: "right" });
 
     // ── CASE REFERENCE ROW ──
