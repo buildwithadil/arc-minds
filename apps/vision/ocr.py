@@ -1,6 +1,6 @@
-import os
 import io
 import logging
+import os
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -25,7 +25,7 @@ def _check_tesseract():
         import pytesseract
         pytesseract.get_tesseract_version()
         _tesseract_available = True
-    except Exception:
+    except Exception:  # noqa: BLE001
         _tesseract_available = False
 
 
@@ -42,7 +42,7 @@ def extract_regions(image_bytes: bytes) -> list[dict[str, Any]]:
     if OCR_ENGINE == "paddleocr":
         try:
             return _extract_paddle(image_bytes)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.warning("PaddleOCR failed (%s), falling back to Tesseract", e)
 
     if _tesseract_available:
@@ -52,8 +52,8 @@ def extract_regions(image_bytes: bytes) -> list[dict[str, Any]]:
 
 
 def _extract_paddle(image_bytes: bytes) -> list[dict[str, Any]]:
-    import numpy as np
     import cv2
+    import numpy as np
 
     nparr = np.frombuffer(image_bytes, np.uint8)
     img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)

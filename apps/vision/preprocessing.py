@@ -1,11 +1,11 @@
 import io
+
 import cv2
 import numpy as np
 from PIL import Image
-from typing import Tuple
 
 
-def preprocess_image(raw_bytes: bytes) -> Tuple[bytes, np.ndarray]:
+def preprocess_image(raw_bytes: bytes) -> tuple[bytes, np.ndarray]:
     """
     Decode, deskew, denoise, and normalize the image.
     Returns preprocessed JPEG bytes and the numpy array for quality analysis.
@@ -20,7 +20,7 @@ def preprocess_image(raw_bytes: bytes) -> Tuple[bytes, np.ndarray]:
             pil_img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
             img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
         except Exception as e:
-            raise ValueError(f"Could not decode image: {e}")
+            raise ValueError(f"Could not decode image: {e}") from e
 
     if img is None:
         raise ValueError("Could not decode image")
