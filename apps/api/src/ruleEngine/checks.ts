@@ -1,4 +1,10 @@
-import type { Declaration } from "@arc-minds/shared-types";
+export interface Declaration {
+  id: string;
+  fieldName: string;
+  rawValue: string | null;
+  confidence: number | null;
+  boundingBox: { x: number; y: number; w: number; h: number } | null;
+}
 
 export interface CheckResult {
   passed: boolean;

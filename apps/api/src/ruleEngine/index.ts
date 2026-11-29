@@ -2,13 +2,25 @@ import fs from "fs";
 import path from "path";
 import pool from "../db/pool";
 import { runCheck, Rule } from "./checks";
-import type { Declaration } from "@arc-minds/shared-types";
+
+export interface Declaration {
+  id: string;
+  fieldName: string;
+  rawValue: string | null;
+  confidence: number | null;
+  boundingBox: { x: number; y: number; w: number; h: number } | null;
+}
 
 const RULES_PATH = path.resolve(__dirname, "../../../../rules/legal-metrology-2011.json");
 
+// Cache rules after first load — JSON is static at runtime
+let cachedRules: Rule[] | null = null;
 function loadRules(): Rule[] {
-  const raw = fs.readFileSync(RULES_PATH, "utf-8");
-  return JSON.parse(raw) as Rule[];
+  if (!cachedRules) {
+    const raw = fs.readFileSync(RULES_PATH, "utf-8");
+    cachedRules = JSON.parse(raw) as Rule[];
+  }
+  return cachedRules;
 }
 
 export async function runRuleEngine(
@@ -17,7 +29,6 @@ export async function runRuleEngine(
 ): Promise<void> {
   const rules = loadRules();
 
-  // Build a lookup map: fieldName → declaration
   const byField = new Map<string, Declaration>();
   for (const d of declarations) {
     byField.set(d.fieldName, d);
@@ -44,7 +55,6 @@ export async function runRuleEngine(
     );
   }
 
-  // Determine overall inspection status
   const hasViolation = inserts.some((r) => !r.passed && r.severity === "violation");
   const hasWarning = inserts.some((r) => !r.passed && r.severity === "warning");
   const status = hasViolation ? "non_compliant" : hasWarning ? "needs_review" : "compliant";
